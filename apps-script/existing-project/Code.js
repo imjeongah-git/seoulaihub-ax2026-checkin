@@ -6,6 +6,7 @@
 const STAGE2_PROJECT_ = 'YOUR_FIREBASE_PROJECT_ID';
 const STAGE2_ADMIN_ = 'master@example.org';
 function doGet(e) {
+ if(e && e.parameter.page === 'demo-qr') return demoQrPage_();
  if(e && e.parameter.page === 'public-qr') return pqPreviewPage_(e.parameter.mode);
  return HtmlService.createHtmlOutput('<meta name="viewport" content="width=device-width,initial-scale=1"><h1>서울 AI 허브</h1><p>체크인 시스템 외부 접속 시험 성공</p><p>2단계 기록 연결 준비</p>');
 }
