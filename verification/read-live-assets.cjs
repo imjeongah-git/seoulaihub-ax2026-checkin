@@ -1,0 +1,1 @@
+const fs=require('fs');(async()=>{for(const n of ['index.html','app.js','style.css']){const r=await fetch('https://YOUR_FIREBASE_PROJECT_ID.web.app/'+n+'?verify='+Date.now());if(!r.ok)throw Error(n+' '+r.status);fs.writeFileSync('verification/live-before-'+n,await r.text());console.log(n,'downloaded');}})().catch(e=>{console.error(e);process.exit(1)});

@@ -1,0 +1,2 @@
+const {chromium}=require('C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{const b=await chromium.launch({channel:'chrome',headless:true});const p=await b.newPage();await p.goto('https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec?page=public-qr');await p.waitForTimeout(3000);console.log(await p.locator('iframe').evaluateAll(xs=>xs.map(x=>({title:x.title,src:x.src,sandbox:x.getAttribute('sandbox')}))));console.log(await p.locator('body').innerText());await b.close()})()

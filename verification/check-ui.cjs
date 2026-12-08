@@ -1,0 +1,14 @@
+const fs=require('fs'),http=require('http'),path=require('path');
+const {chromium}=require('C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const root=path.resolve('public');
+const server=http.createServer((req,res)=>{let name=req.url.split('?')[0];if(name==='/')name='/index.html';const f=path.join(root,name);if(!f.startsWith(root)){res.writeHead(403);res.end();return;}fs.readFile(f,(e,b)=>{if(e){res.writeHead(404);res.end();}else{res.setHeader('Content-Type',f.endsWith('.js')?'text/javascript':f.endsWith('.css')?'text/css':'text/html');res.end(b);}})});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{
+browser=await chromium.launch({headless:true,executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe"});const page=await browser.newPage({viewport:{width:390,height:844}});
+const errors=[];page.on('pageerror',e=>errors.push(e.message));
+await page.route('https://www.gstatic.com/firebasejs/**',route=>{const name=route.request().url();const exports=name.includes('firebase-app')?['initializeApp']:name.includes('firebase-auth')?['getAuth','GoogleAuthProvider','signInWithPopup','signOut','onAuthStateChanged','setPersistence','browserSessionPersistence']:['getFirestore','collection','doc','getDocs','getDocFromServer','onSnapshot','runTransaction','serverTimestamp','Timestamp'];return route.fulfill({contentType:'text/javascript',body:exports.map(x=>'export const '+x+' = ()=>{};').join('\n')});});
+await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('설정이 필요'));
+const result=await page.evaluate(()=>{const holder=document.createElement('div');document.body.append(holder);const text='AX26TEST:0123456789abcdef0123456789abcdef';new QRCode(holder,{text,width:256,height:256,correctLevel:QRCode.CorrectLevel.M});const source=holder.querySelector('canvas');const c=document.createElement('canvas');c.width=c.height=320;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,320,320);ctx.drawImage(source,32,32);const pixels=ctx.getImageData(0,0,320,320);const decoded=jsQR(pixels.data,320,320);holder.remove();return {qrRoundtrip:decoded?.data===text,noOverflow:document.documentElement.scrollWidth<=innerWidth,loginDisabled:document.querySelector('#login').disabled};});
+if(errors.length||!Object.values(result).every(Boolean))throw Error(JSON.stringify({errors,result}));
+fs.mkdirSync('verification',{recursive:true});await page.screenshot({path:'verification/setup-screen.png',fullPage:true});
+console.log(JSON.stringify({passed:true,...result,errors,limitations:'Firebase SDK mocked only for configuration screen. Live authentication, rules, transactions and iPad camera are NOT tested.'},null,2));
+}finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

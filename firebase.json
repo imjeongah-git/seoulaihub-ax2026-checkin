@@ -1,0 +1,46 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "headers": [
+      {
+        "source": "/ax-landing-track.js",
+        "headers": [
+          { "key": "Access-Control-Allow-Origin", "value": "https://seoul-ai-ax-2026.seoul-ai-hub-4154.chatgpt.site" }
+        ]
+      },
+      {
+        "source": "/ax-free-config.js",
+        "headers": [
+          { "key": "Access-Control-Allow-Origin", "value": "https://seoul-ai-ax-2026.seoul-ai-hub-4154.chatgpt.site" }
+        ]
+      },
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          }
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/ax-apply/go/**",
+        "destination": "/ax-apply-bridge.html"
+      }
+    ]
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

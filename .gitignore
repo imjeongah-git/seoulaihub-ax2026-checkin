@@ -1,0 +1,33 @@
+# Local dependencies and tool credentials
+**/node_modules/
+**/.pnpm/
+.firebase/
+**/.git/
+.env
+.env.*
+!.env.example
+**/.clasprc.json
+**/.clasp.json
+**/*service-account*.json
+**/*credentials*.json
+# Private participant data and execution artifacts
+output/
+**/*baseline*.json
+**/*snapshot*.json
+**/*backup*.json
+**/*report*.json
+**/*before*.json
+**/*after*.json
+**/*session*.json
+**/deployment.json
+**/deployment*.json
+**/test-project.json
+**/verification.json
+**/*.pdf
+**/*.xlsx
+**/*.csv
+**/*.hwpx
+**/*.mp4
+**/*.zip
+**/firebase-cli/
+**/clasp-cli/

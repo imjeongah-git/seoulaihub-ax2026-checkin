@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+  function master() { return verified() && request.auth.token.email == 'master@example.org'; }
+  function activeRole() { return verified() && exists(/databases/$(database)/documents/staff_access/$(request.auth.token.email)) && get(/databases/$(database)/documents/staff_access/$(request.auth.token.email)).data.active == true; }
+  function staff() { return master() || (activeRole() && get(/databases/$(database)/documents/staff_access/$(request.auth.token.email)).data.role in ['operator','gift','supervisor']); }
+  function checkinStaff() { return master() || (activeRole() && get(/databases/$(database)/documents/staff_access/$(request.auth.token.email)).data.role in ['operator','supervisor']); }
+  function device(v) { return v is string && v.size() > 0 && v.size() <= 254; }
+  match /staff_access/{email} {
+   allow get: if master() || (verified() && request.auth.token.email == email);
+   allow list: if master() || (activeRole() && get(/databases/$(database)/documents/staff_access/$(request.auth.token.email)).data.role == 'supervisor');
+   allow create, update: if master() && email != 'master@example.org' && email.matches('[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]{2,}')
+    && request.resource.data.keys().hasOnly(['name','role','active','updatedAt','updatedBy'])
+    && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+    && request.resource.data.role in ['operator','gift','supervisor'] && request.resource.data.active is bool
+    && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.token.email;
+   allow delete: if master() && email != 'master@example.org';
+  }
+  match /event_notices/{id} {
+   allow read: if master();
+   allow create, update: if master() && request.resource.data.keys().hasOnly(['text','updatedAt','updatedBy']) && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000 && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.token.email;
+   allow delete: if master();
+  }
+  // Telephone numbers are fetched one person at a time by verified staff only.
+  match /stage2_contacts/{id} { allow get: if staff(); allow list, create, update, delete: if false; }
+  match /stage2_people/{id} {
+   allow read: if staff();
+   allow create, delete: if false;
+   allow update: if staff() && (
+    (checkinStaff() && resource.data.status != 'complete'
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','owner','leaseUntil','arrivalAt','arrivalActor','arrivalDevice'])
+     && request.resource.data.status == 'signing' && request.resource.data.owner.matches(request.auth.uid + '/[a-f0-9]{32}')
+     && request.resource.data.leaseUntil > request.time && request.resource.data.leaseUntil <= request.time + duration.value(100,'s')
+     && request.resource.data.arrivalAt == request.time && request.resource.data.arrivalActor == request.auth.token.email && device(request.resource.data.arrivalDevice))
+    || (checkinStaff() && resource.data.status == 'signing' && resource.data.owner.matches(request.auth.uid + '/[a-f0-9]{32}')
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leaseUntil'])
+     && request.resource.data.leaseUntil > request.time && request.resource.data.leaseUntil <= request.time + duration.value(100,'s'))
+    || (checkinStaff() && resource.data.status == 'signing' && resource.data.owner.matches(request.auth.uid + '/[a-f0-9]{32}')
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) && request.resource.data.status == 'waiting')
+    || (checkinStaff() && resource.data.status == 'signing' && resource.data.owner.matches(request.auth.uid + '/[a-f0-9]{32}') && resource.data.leaseUntil > request.time
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','checkedInAt','actor','sheetSyncPending'])
+     && request.resource.data.sheetSyncPending == true && request.resource.data.status == 'complete' && request.resource.data.checkedInAt == request.time && request.resource.data.actor == request.auth.token.email
+     && getAfter(/databases/$(database)/documents/stage2_outbox/$(id)).data.state == 'pending'
+     && getAfter(/databases/$(database)/documents/stage2_outbox/$(id)).data.createdAt == request.time)
+    || (true
+     && resource.data.get('giftReceivedAt',null) == null
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['giftScannedAt','giftScanActor','giftScanDevice','giftScanLeaseUntil'])
+     && request.resource.data.giftScannedAt == request.time && request.resource.data.giftScanActor == request.auth.token.email && device(request.resource.data.giftScanDevice)
+     && request.resource.data.giftScanLeaseUntil > request.time && request.resource.data.giftScanLeaseUntil <= request.time + duration.value(100,'s'))
+    || (true
+     && resource.data.get('giftReceivedAt',null) == null
+
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['giftReceivedAt','giftActor','giftDevice','sheetSyncPending'])
+     && request.resource.data.sheetSyncPending == true && request.resource.data.giftReceivedAt == request.time && request.resource.data.giftActor == request.auth.token.email
+     && device(request.resource.data.giftDevice))
+   );
+  }
+  match /stage2_outbox/{id} {
+   allow read: if checkinStaff();
+   allow create: if checkinStaff() && request.resource.data.keys().hasOnly(['state','signature','createdAt','actor'])
+    && request.resource.data.state == 'pending' && request.resource.data.actor == request.auth.token.email && request.resource.data.createdAt == request.time
+    && request.resource.data.signature is string && request.resource.data.signature.size() < 160000 && request.resource.data.signature.matches('data:image/png;base64,[A-Za-z0-9+/=]+')
+    && get(/databases/$(database)/documents/stage2_people/$(id)).data.status == 'signing'
+    && get(/databases/$(database)/documents/stage2_people/$(id)).data.owner.matches(request.auth.uid + '/[a-f0-9]{32}')
+    && getAfter(/databases/$(database)/documents/stage2_people/$(id)).data.status == 'complete';
+   allow update, delete: if false;
+  }
+  // Answers are accessible only through the server's verified attendee session.
+  match /stage2_survey_outbox/{id} { allow read, write: if false; }
+  match /ax_speaker_schedule/{row} { allow read: if staff(); allow write: if false; }
+  match /ax_speaker_contacts/{person} { allow get: if staff(); allow list, write: if false; }
+  match /ax_speaker_arrivals/{person} {
+   allow read: if staff();
+   allow create: if checkinStaff() && request.resource.data.keys().hasOnly(['actor','arrivedAt','rowId']) && request.resource.data.actor == request.auth.token.email && request.resource.data.arrivedAt == request.time && request.resource.data.rowId.matches('[0-9]{2}') && get(/databases/$(database)/documents/ax_speaker_schedule/$(request.resource.data.rowId)).data.personKey == person;
+   allow update, delete: if false;
+  }
+  // New administrative records remain separate from the event check-in and source sheet.
+  function axMaster() { return master() && request.auth.token.firebase.sign_in_provider == 'google.com'; }
+  function axConfirmation() {
+   let r = request.resource.data;
+   return r.keys().hasOnly(['personId','name','org','reason','basis','registration','confirmedBy','confirmedAt','attendedAt','legacyKey','scan'])
+    && (r.personId == null || (r.personId is string && r.personId.size() <= 100))
+    && r.name is string && r.name.size() > 0 && r.name.size() <= 120
+    && r.org is string && r.org.size() <= 200
+    && r.reason is string && r.reason.size() > 0 && r.reason.size() <= 200
+    && r.basis is string && r.basis.size() > 0 && r.basis.size() <= 500
+    && r.registration in ['현장등록','사전등록','명단 외 참석']
+    && r.confirmedAt == request.time && r.confirmedBy == request.auth.token.email
+    && (r.attendedAt == null || r.attendedAt is timestamp)
+    && (r.legacyKey == null || (r.legacyKey is string && r.legacyKey.matches('[a-f0-9]{64}')))
+    && (r.scan == null || (r.scan is map && r.scan.keys().hasOnly(['id','mime','chunks'])
+      && r.scan.id is string && r.scan.id.matches('[A-Za-z0-9]{20}')
+      && r.scan.mime in ['application/pdf','image/png','image/jpeg']
+      && r.scan.chunks is int && r.scan.chunks > 0 && r.scan.chunks <= 12));
+  }
+  match /ax_attendance_confirmations/{id} {
+   allow read: if axMaster();
+   allow create, update: if axMaster() && axConfirmation();
+   match /history/{operation} {
+    allow get: if axMaster();
+    allow create: if axMaster() && axConfirmation();
+   }
+  }
+  match /ax_attendance_source_links/{key} {
+   allow read: if axMaster();
+   allow create: if axMaster() && key.matches('[a-f0-9]{64}') &&
+    request.resource.data.keys().hasOnly(['key']) && request.resource.data.key is string &&
+    request.resource.data.key.matches('[A-Za-z0-9_-]{1,112}');
+  }
+  match /ax_attendance_evidence/{file}/chunks/{part} {
+   allow get: if axMaster();
+   allow create: if axMaster() && file.matches('[A-Za-z0-9]{20}') && part.matches('[0-9]{1,2}') &&
+    request.resource.data.keys().hasOnly(['bytes']) && request.resource.data.bytes is bytes &&
+    request.resource.data.bytes.size() <= 491520;
+  }
+  match /{document=**} { allow read, write: if false; }
+ }
+}
+

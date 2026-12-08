@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#103d46">
+  <title>AX2026 현장 체크인</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand-lockup"><img class="brand-logo" src="seoulaihub-logo.png" alt="서울 AI 허브"></div>
+    <div class="header-actions"><button id="noticeMenu" type="button" data-view="notices" class="admin-menu" hidden>공지 관리</button><button id="adminMenu" type="button" data-view="operators" class="admin-menu" hidden>관리자</button><div class="header-note"><span class="header-dot"></span> 현장 체크인</div></div>
+  </header>
+
+  <main class="app-shell">
+    <div class="account-bar">
+      <p id="status" class="status-banner" role="status" aria-live="polite">준비 중</p>
+      <button id="login" class="button button-primary">구글 계정으로 로그인</button>
+      <button id="logout" class="button button-quiet" hidden>로그아웃</button>
+    </div>
+
+    <section id="app" class="workspace" hidden>
+      <nav class="workspace-nav" aria-label="운영 화면">
+        <button class="nav-tab" data-view="checkin" aria-current="page"><span class="nav-number">01</span><span>체크인</span></button>
+        <button class="nav-tab" data-view="gift"><span class="nav-number">03</span><span>퇴장·기념품</span></button>
+        <button class="nav-tab" data-view="desk" aria-current="false"><span class="nav-number">02</span><span>안내 데스크</span></button>
+        </nav>
+
+      <section id="checkin" class="view-panel kiosk-view">
+        <div class="kiosk-top">
+          <button id="fullscreenEnter" class="fullscreen-enter">운영 화면 시작</button>
+          <button id="fullscreenExit" class="fullscreen-exit" type="button" hidden>운영 화면 종료</button>
+        </div>
+        <section id="scanPanel" class="kiosk-panel scan-panel">
+          <h1 class="kiosk-instruction">환영합니다! 등록 QR코드를 카메라에 인식해 주세요</h1>
+          <div class="scan-stage">
+            <div class="scan-viewport">
+              <video id="video" playsinline muted aria-label="QR 확인 카메라"></video>
+              <canvas id="frame" hidden></canvas>
+              <div class="scan-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <p id="cameraError" class="camera-error" hidden></p>
+              <button id="cameraToggle" class="camera-toggle" type="button">전면 카메라로 전환</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="person" class="kiosk-panel signature-screen" hidden>
+          <h1 id="greeting" class="kiosk-instruction"></h1>
+          <div class="signature-pad">
+            <canvas id="signature" width="1200" height="400" aria-label="체크인 서명 입력 영역"></canvas>
+            <span id="signatureGuide">이곳에 서명해 주세요</span>
+          </div>
+          <div class="signature-actions">
+            <button id="cancel" type="button" class="button button-secondary">이전으로</button>
+            <button id="clear" class="button button-secondary">다시 쓰기</button>
+            <button id="submit" class="button button-primary button-large">서명 제출</button>
+          </div>
+          
+        </section>
+
+        <section id="donePanel" class="kiosk-panel done-screen" hidden>
+          <div class="done-content"><span class="done-check" aria-hidden="true">✓</span><h1>체크인되었습니다</h1><p>명찰을 수령하여 입장해 주세요</p></div>
+          <button id="returnHome" class="return-home">처음으로 돌아가기</button>
+        </section>
+        <img class="kiosk-logo" src="seoulaihub-logo.png" alt="서울 AI 허브">
+      </section>
+
+      <section id="desk" class="view-panel" hidden>
+        <div class="desk-heading-row"><h1>참석자 현황</h1><span id="scopeLabel"></span><span class="live-pill"><span class="live-dot"></span>실시간</span></div>
+        <div class="desk-toolbar">
+          <input id="deskSearch" class="desk-search" type="search" placeholder="이름 또는 소속 검색" aria-label="이름 또는 소속 검색">
+          <div class="desk-filters" role="group" aria-label="도착 상태 필터">
+            <button class="desk-filter is-active" data-filter="all">전체</button>
+            <button class="desk-filter" data-filter="arrived">도착</button>
+            <button class="desk-filter" data-filter="not-arrived">미도착</button>
+          </div>
+          <label class="desk-speaker-filter"><input id="speakerOnly" type="checkbox"> 발표자만 보기</label>
+          <p id="deskCount" class="desk-count"></p>
+        </div>
+        <div class="desk-table-wrap"><table class="desk-table"><thead><tr><th><button type="button" data-sort="name">이름 ▲▼</button></th><th><button type="button" data-sort="org">소속 ▲▼</button></th><th><button type="button" data-sort="category">구분 ▲▼</button></th><th><button type="button" data-sort="checkin">체크인 ▲▼</button></th><th><button type="button" data-sort="survey">설문 ▲▼</button></th><th><button type="button" data-sort="gift">기념품 ▲▼</button></th><th><button type="button" data-sort="actor">담당자 ▲▼</button></th><th><button type="button" data-sort="consent">촬영 동의 ▲▼</button></th><th><button type="button" data-sort="registration">등록 구분 ▲▼</button></th></tr></thead><tbody id="deskRows"></tbody></table></div>
+        <div id="emptyDesk" class="empty-state" hidden><strong>조건에 맞는 참석자가 없습니다</strong></div>
+      </section>
+
+      <section id="gift" class="view-panel kiosk-view gift-kiosk" hidden>
+        <div class="kiosk-top"><button id="giftFullscreenEnter" class="fullscreen-enter">운영 화면 시작</button><button id="giftFullscreenExit" class="fullscreen-exit" hidden>운영 화면 종료</button></div>
+        <h1 class="kiosk-instruction">참석해주셔서 감사해요! 등록 QR코드를 다시 인식해 주세요</h1>
+        <div class="scan-stage gift-scan-stage"><div class="scan-viewport"><video id="giftVideo" playsinline muted aria-label="퇴장 QR 확인 카메라"></video><canvas id="giftFrame" hidden></canvas><button id="giftCameraToggle" class="camera-toggle" type="button">후면 카메라로 전환</button><div class="scan-corners" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="giftStatus" class="camera-error" hidden></p></div></div>
+        <section id="giftConfirm" class="gift-confirm" hidden><div class="done-check">✓</div><h2 id="giftResultTitle">설문 완료 · 지급 가능</h2><p id="giftResultPerson"></p><p id="giftResultDetail">기념품을 전달한 뒤 수령완료를 눌러주세요.</p><button id="giftFinish" class="button button-primary">전달 · 수령완료</button><button id="giftDismiss" class="button button-secondary">닫기 · 전달하지 않음</button></section>
+        <img class="kiosk-logo" src="seoulaihub-logo.png" alt="서울 AI 허브">
+      </section>
+      <section id="notices" class="view-panel" hidden><h1>행사 공지사항 관리</h1><form id="noticeForm"><label>공지 내용<textarea id="noticeText" maxlength="2000" rows="5" required></textarea></label><button type="submit">공지 저장</button><button type="button" id="noticeCancel" hidden>수정 취소</button></form><p id="noticeAdminStatus" role="status"></p><div id="noticeAdminList"></div></section>
+      <section id="operators" class="view-panel" hidden><h1>운영 계정 관리</h1><p>마스터 관리자: master@example.org · 추가 계정은 구글 계정으로 로그인합니다. 접근을 중지해도 처리 이력은 유지됩니다.</p><form id="operatorForm"><label>이름 <input name="name" maxlength="60" required></label><label>구글 계정 이메일 <input name="email" type="email" required></label><label>권한 <select name="role"><option value="gift">기념품 전용</option><option value="operator">체크인·기념품</option><option value="supervisor">운영총괄</option></select></label><label><input type="checkbox" name="active" checked> 접근 허용</label><button type="submit">운영 계정 저장</button></form><p id="operatorAdminStatus" role="status"></p><table><thead><tr><th>이름</th><th>계정</th><th>권한</th><th>상태</th><th>관리</th></tr></thead><tbody id="operatorRows"></tbody></table></section>
+    </section>
+  </main>
+
+  <script src="vendor/jsQR.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,2 @@
+const {chromium}=require('C:/Users/user/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+(async()=>{const b=await chromium.launch({channel:'chrome',headless:true});const p=await b.newPage();await p.goto('https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec?page=public-qr');await p.waitForTimeout(2000);const f=p.frame({url:/userCodeAppPanel/});console.log(f?'FOUND':'NO',f?.url());if(f)console.log(await f.locator('body').innerText());await b.close()})()
